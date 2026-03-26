@@ -1,0 +1,139 @@
+{
+	"info": {
+		"_postman_id": "0d20d912-3da2-4bb3-875f-4a0b2dc5f739",
+		"name": "BCP IO - technical-test",
+		"description": "Colección de pruebas requeridas para la validación técnica del backend developer en BCP IO.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Emisión Exitosa de Tarjeta",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"customer\": {\n    \"documentType\": \"DNI\",\n    \"documentNumber\": \"11654321\",\n    \"fullName\": \"Jose Perez\",\n    \"age\": 25,\n    \"email\": \"joseperez@example.com\"\n  },\n  \"product\": {\n    \"type\": \"VISA\",\n    \"currency\": \"PEN\"\n  },\n  \"forceError\": false\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/cards/issue",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"cards",
+						"issue"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "2. Validación de Idempotencia (Debe dar 409 Conflict)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"customer\": {\n    \"documentType\": \"DNI\",\n    \"documentNumber\": \"11654321\",\n    \"fullName\": \"Jose Perez\",\n    \"age\": 25,\n    \"email\": \"joseperez@example.com\"\n  },\n  \"product\": {\n    \"type\": \"VISA\",\n    \"currency\": \"PEN\"\n  },\n  \"forceError\": false\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/cards/issue",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"cards",
+						"issue"
+					]
+				},
+				"description": "Lanzar esta petición después de \"Emisión Exitosa de Tarjeta\". Deberá ser bloqueada y retornar un error Conflict confirmando que el cliente solo puede pedir 1 tarjeta."
+			},
+			"response": []
+		},
+		{
+			"name": "3. Simular Fallo Crítico / Desviar a DLQ",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"customer\": {\n    \"documentType\": \"DNI\",\n    \"documentNumber\": \"87654320\",\n    \"fullName\": \"Maria Falle\",\n    \"age\": 29,\n    \"email\": \"maria@example.com\"\n  },\n  \"product\": {\n    \"type\": \"VISA\",\n    \"currency\": \"PEN\"\n  },\n  \"forceError\": true\n}"
+				},
+				"url": {
+					"raw": "http://localhost:3000/cards/issue",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"cards",
+						"issue"
+					]
+				},
+				"description": "El endpoint aceptará el payload (y retornará status 201). Sin embargo, el flag `forceError: true` obligará al Card Processor Worker en background a fallar, luego intentar reintentar 3 veces escalonadas (1s, 2s, 4s) y posteriormente rutear todos los datos del payload original referenciados al topic de Mensajes Muertos: io.card.requested.v1.dlq"
+			},
+			"response": []
+		},
+		{
+			"name": "4. Monitoreo: Health Check (Card Issuer)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3000/health",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"health"
+					]
+				},
+				"description": "Valida Memoria y Conectividad por Broker de Kafka para la API Backend de Entrada."
+			},
+			"response": []
+		},
+		{
+			"name": "5. Monitoreo: Health Check (Card Processor Manager)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:3001/health",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3001",
+					"path": [
+						"health"
+					]
+				},
+				"description": "Valida Monitoreo del Worker en Background."
+			},
+			"response": []
+		}
+	]
+}
